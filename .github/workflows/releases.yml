@@ -1,0 +1,29 @@
+# Crea la etiqueta y la Release de cada pack de descargas/ (dsix-mc-pack-1.4.0.zip → pack-v1.4.0).
+name: Releases
+
+on:
+  push:
+    branches: [main]
+    paths: ['descargas/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear las Releases que falten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in descargas/dsix-mc-pack-*.zip; do
+            [ -f "$f" ] || continue
+            b=$(basename "$f"); v=${b#dsix-mc-pack-}; v=${v%.zip}; tag="pack-v$v"
+            if gh release view "$tag" >/dev/null 2>&1; then echo "Ya existe: $tag"; continue; fi
+            sha1=$(sha1sum "$f" | cut -d' ' -f1)
+            printf 'Resource pack de dsix mc %s.\n\nSHA-1: `%s`\n\nDsixPack lo aplica solo en Velocity (mira este repositorio cada hora).\n' "$v" "$sha1" > notas.md
+            gh release create "$tag" "$f" --target "$GITHUB_SHA" --title "Resource pack $v" --notes-file notas.md
+          done
